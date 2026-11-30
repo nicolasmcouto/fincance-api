@@ -13,7 +13,7 @@
 | **Projeto** | Finance-Api (API REST de finanças pessoais) |
 | **Estudo em andamento** | nenhum |
 | **Próximo estudo** | o primeiro item não marcado da [fila](#-fila-de-estudos) |
-| **Branch atual** | `Testes-automatizados-valid` (com os testes de validação ainda sem commit) |
+| **Branch atual** | `master` (atualizada até o PR #3) |
 | **Pasta de trabalho** | `/Users/nicolascouto/Documents/TreguWorkspace/Finance-Api` (a principal, sem worktree) |
 
 ---
@@ -22,7 +22,7 @@
 
 A sessão central sempre escolhe o **primeiro item não marcado**. Cada item vira uma sessão de estudo, uma branch e um guia `DocsClaude/DIA_XX_TEMA.md`.
 
-- [ ] **1. Fechar o dia 24:** passo 8 do `DIA_24_VALIDACAO.md` (teste manual com curl, com MySQL e JWT), commitar os testes de validação e abrir o PR da `Testes-automatizados-valid` para a `master`
+- [ ] **1. Fechar o dia 24:** passo 8 do `DIA_24_VALIDACAO.md` (teste manual com curl, com a aplicação rodando com MySQL e JWT). Os testes de validação já estão na `master` (PR #3).
 - [ ] **2. Juntar os 186 testes da `feat/integration-test`:** merge na branch atual, resolver conflitos (os pacotes mudaram no "Organinzing packeds" e o `isValid` agora recebe `TokenType`) e trazer de volta o `contextLoads()` usando H2. É um estudo de git: merge e conflitos.
 - [ ] **3. Dia 22 (pendência): DTOs de resposta:** `AccountResponse` e `TransactionResponse` no lugar das entidades JPA (item 3.1.7 do `TECNOLOGIAS_E_PROXIMOS_PASSOS.md`)
 - [ ] **4. Correções rápidas:** `ddl-auto: validate`, dependências duplicadas no Gradle, e-mail duplicado no cadastro → 409 (itens 3.1.3, 3.1.8 e 3.1.9)
@@ -86,7 +86,7 @@ Depois disso começa a **Fase 3** (dias 46–65, banco de dados avançado) e a f
 
 ## ⚠️ Pendências e avisos
 
-- **Testes de validação sem commit** na `Testes-automatizados-valid`: `AccountRequestTest` (7), `TransactionRequestTest` (11) e `AccountControllerValidationTest` (1).
+- **Testes que existem na `master`:** `AccountRequestTest` (7), `TransactionRequestTest` (11) e `AccountControllerValidationTest` (1). Para rodar só eles, sem MySQL: botão direito em `src/test/kotlin` → Run.
 - **`contextLoads()` removido** do `FinanceApiApplicationTests` porque exigia o MySQL ligado. Voltar com ele no item 2 da fila, usando H2.
 - **Os 186 testes antigos** estão na branch `feat/integration-test` (local e no GitHub), com a estrutura de pacotes antiga.
 - **Segredos no `application.yaml`:** adiado por decisão do aluno até o dia 38/45.
@@ -116,3 +116,4 @@ Depois disso começa a **Fase 3** (dias 46–65, banco de dados avançado) e a f
 | 16/11/2026 | Correção do tipo do token JWT | `TokenType` (ACCESS / REFRESH) |
 | 16–27/11/2026 | Dia 24: Validação (passos 1–7) | Bean Validation nos DTOs, handler com lista de `fields`, `/error` liberado no Security, 19 testes de validação. PR #2 mergeado. |
 | 26/11/2026 | Git | Remote trocado para SSH; projeto migrado do worktree para a pasta principal |
+| 27/11/2026 | Dia 24: testes de validação | 19 testes (DTOs + 1 de controller). PR #3 mergeado. Plano de estudos criado (`PROGRESSO.md` + sessão central). |
