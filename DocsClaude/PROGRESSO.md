@@ -1,7 +1,7 @@
 # Progresso dos estudos
 
 > **Fonte da verdade do plano de estudos.** Toda sessão de estudo lê este arquivo no começo e o atualiza no fim.
-> Última atualização: **27/11/2026**
+> Última atualização: **30/11/2026**
 
 ---
 
@@ -13,7 +13,7 @@
 | **Projeto** | Finance-Api (API REST de finanças pessoais) |
 | **Estudo em andamento** | nenhum |
 | **Próximo estudo** | o primeiro item não marcado da [fila](#-fila-de-estudos) |
-| **Branch atual** | `master` (atualizada até o PR #3) |
+| **Branch atual** | `estudo/24-teste-manual-curl` (PR para a `master`; depois do merge, voltar para a `master` e dar `git pull`) |
 | **Pasta de trabalho** | `/Users/nicolascouto/Documents/TreguWorkspace/Finance-Api` (a principal, sem worktree) |
 
 ---
@@ -22,7 +22,7 @@
 
 A sessão central sempre escolhe o **primeiro item não marcado**. Cada item vira uma sessão de estudo, uma branch e um guia `DocsClaude/DIA_XX_TEMA.md`.
 
-- [ ] **1. Fechar o dia 24:** passo 8 do `DIA_24_VALIDACAO.md` (teste manual com curl, com a aplicação rodando com MySQL e JWT). Os testes de validação já estão na `master` (PR #3).
+- [x] **1. Fechar o dia 24:** passo 8 do `DIA_24_VALIDACAO.md` (teste manual com curl, com a aplicação rodando com MySQL e JWT). Os testes de validação já estão na `master` (PR #3).
 - [ ] **2. Juntar os 186 testes da `feat/integration-test`:** merge na branch atual, resolver conflitos (os pacotes mudaram no "Organinzing packeds" e o `isValid` agora recebe `TokenType`) e trazer de volta o `contextLoads()` usando H2. É um estudo de git: merge e conflitos.
 - [ ] **3. Dia 22 (pendência): DTOs de resposta:** `AccountResponse` e `TransactionResponse` no lugar das entidades JPA (item 3.1.7 do `TECNOLOGIAS_E_PROXIMOS_PASSOS.md`)
 - [ ] **4. Correções rápidas:** `ddl-auto: validate`, dependências duplicadas no Gradle, e-mail duplicado no cadastro → 409 (itens 3.1.3, 3.1.8 e 3.1.9)
@@ -55,7 +55,7 @@ Depois disso começa a **Fase 3** (dias 46–65, banco de dados avançado) e a f
 | 21 | Setup do Spring Boot | ✅ | |
 | 22 | Controllers REST e DTOs | 🟡 | Falta DTO de resposta (fila, item 3) |
 | 23 | HTTP na prática | ✅ | |
-| 24 | Validação | 🟡 | Passos 1–7 feitos; falta o passo 8 (fila, item 1) |
+| 24 | Validação | ✅ | Passos 1–8 feitos (teste manual com `curl` em 30/11) |
 | 25 | Projeto: primeiros endpoints | ✅ | |
 | 26 | Spring Data JPA | ✅ | |
 | 27 | Migrations (Flyway) | ✅ | V1 a V4 |
@@ -90,7 +90,14 @@ Depois disso começa a **Fase 3** (dias 46–65, banco de dados avançado) e a f
 - **`contextLoads()` removido** do `FinanceApiApplicationTests` porque exigia o MySQL ligado. Voltar com ele no item 2 da fila, usando H2.
 - **Os 186 testes antigos** estão na branch `feat/integration-test` (local e no GitHub), com a estrutura de pacotes antiga.
 - **Segredos no `application.yaml`:** adiado por decisão do aluno até o dia 38/45.
-- **Para rodar a aplicação:** MySQL no Docker (container `finance-api-mysql`, porta 3306) e a classe `FinanceApiApplicationKt` no IntelliJ.
+- **Para rodar a aplicação:** MySQL no Docker (`docker start finance-api-mysql`, porta 3306) e a classe `FinanceApiApplicationKt` no IntelliJ. O roteiro completo com `curl` (cadastro, login, token em variável) está no passo 8 do `DIA_24_VALIDACAO.md`.
+- **Usuário de teste no banco local:** `aluno@exemplo.com` / `senha-forte-123` (criado em 30/11). O `teste@exemplo.com` também existe, com senha desconhecida.
+- **Achados do teste manual (30/11), para estudos futuros:**
+  - Cadastro com e-mail repetido → **500** (fila, item 4).
+  - O 403 do Spring Security (sem token ou token vencido) não sai no formato do `ApiError`: precisaria de um `AuthenticationEntryPoint` ou `AccessDeniedHandler`.
+  - Login aceita tentativas infinitas de senha errada (fila, item 14, rate limiting).
+  - `type` inválido (ex.: `"TRANSFER"`, o enum só tem `INCOME`/`EXPENSE`) volta só a mensagem genérica, sem dizer o campo.
+  - Mensagens de validação com erros de digitação ("do no capital", "grando", "decimasis", "fututo").
 
 ---
 
@@ -117,3 +124,4 @@ Depois disso começa a **Fase 3** (dias 46–65, banco de dados avançado) e a f
 | 16–27/11/2026 | Dia 24: Validação (passos 1–7) | Bean Validation nos DTOs, handler com lista de `fields`, `/error` liberado no Security, 19 testes de validação. PR #2 mergeado. |
 | 26/11/2026 | Git | Remote trocado para SSH; projeto migrado do worktree para a pasta principal |
 | 27/11/2026 | Dia 24: testes de validação | 19 testes (DTOs + 1 de controller). PR #3 mergeado. Plano de estudos criado (`PROGRESSO.md` + sessão central). |
+| 30/11/2026 | Dia 24: teste manual com `curl` (passo 8) | Subiu MySQL + API, cadastro/login com JWT, token em variável com `jq`. Viu 403 (sem token), 401 (senha errada), 400 com `fields` (validação), 400 do furo do `amount` negativo sem mexer nos saldos, 201 com saldos atualizados e 422 (saldo insuficiente). Aprendeu 401 × 403 × 400 × 422 e quem responde cada um. 19 testes verdes. **Dia 24 concluído.** |

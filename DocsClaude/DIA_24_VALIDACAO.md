@@ -2,7 +2,7 @@
 
 > **Fase 2, semana 1.** Antes: dia 23 (HTTP na prática). Depois: dia 25 (projeto) e dia 26 (Spring Data JPA).
 > **Tempo:** 1h de leitura e conceitos. A implementação pode passar para o dia seguinte.
-> **Onde:** nesta cópia do projeto (`finance-api-startup-cd740c`).
+> **Onde:** na pasta principal do projeto (`Finance-Api`). Os passos 1–7 foram feitos no antigo worktree `finance-api-startup-cd740c`.
 
 ---
 
@@ -364,27 +364,260 @@ As três aspas (`"""`) criam uma *raw string* em Kotlin, então não precisa esc
 
 ---
 
-### Passo 8: teste manual com `curl`
+### Passo 8: teste manual com `curl` (a API de verdade, com banco e JWT)
 
-Com o MySQL rodando e a aplicação no ar (`./gradlew bootRun` ou o ▶ do IntelliJ):
+> **Estudo de 30/11/2026**, na branch `estudo/24-teste-manual-curl`. Os testes do passo 7 rodam o controller **sozinho**: sem banco, sem Spring Security e sem JWT. Aqui você liga **tudo junto** e confere, de fora, se a API responde como o cliente vai ver.
+
+#### 8.0 O objetivo em uma tabela
+
+Ao final, você terá visto com os próprios olhos cada uma destas respostas:
+
+| Situação | Resposta esperada | Quem responde |
+|---|---|---|
+| Chamar `/accounts` sem token | **403** | Spring Security (antes do controller) |
+| Cadastro válido | **201** | `AuthController` |
+| Login certo / senha errada | **200** com tokens / **401** | `AuthController` |
+| Conta com nome vazio **e** saldo negativo | **400** com **2** itens em `fields` | Bean Validation + seu handler |
+| JSON quebrado, campo ausente, `type` inexistente | **400** sem `fields` | Jackson + seu handler |
+| Cadastro com e-mail `"abc"` | **400** | Bean Validation |
+| Transação com `amount` negativo | **400** (o furo da seção 1 fechado!) | Bean Validation |
+| Transação válida | **201**, e os saldos mudam | `TransactionService` |
+| Saldo insuficiente / mesma conta | **422** | `TransactionService` (regra de negócio) |
+
+#### 8.1 Conceitos
+
+**O que é o `curl`?** Um programa de terminal que manda requisições HTTP, igual ao Postman, só que digitando. Ele já vem no macOS. Cada pedaço do comando é uma "opção":
+
+| Opção | Para que serve | Exemplo |
+|---|---|---|
+| `-X POST` | o método HTTP (sem ele, é `GET`) | `-X POST` |
+| `-H "..."` | um cabeçalho (header) | `-H "Content-Type: application/json"` |
+| `-d '...'` | o corpo (body) da requisição | `-d '{"email":"a@b.com"}'` |
+| `-s` | modo silencioso: esconde a barra de progresso | |
+| `-w "\nstatus %{http_code}\n"` | escreve o **status HTTP** no fim da resposta | mostra `status 400` |
+
+> 💡 O JSON fica entre **aspas simples** `'...'` para o terminal não confundir com as aspas duplas de dentro do JSON.
+
+**Como o JWT entra na história.** A API tem duas portas:
+- `/auth/**` é **aberta**: qualquer um pode se cadastrar e fazer login.
+- Todo o resto (`/accounts`, `/transactions`) é **fechado**: precisa do header `Authorization: Bearer <token>`.
+
+O caminho é sempre o mesmo: **cadastrar → fazer login → copiar o `accessToken` → mandar esse token em toda requisição**. O `JwtAuthFilter` lê o header, confere o token e diz ao Spring quem é o usuário.
+
+> ⏰ O `accessToken` **vence em 15 minutos** (`jwt.access-expiration` no `application.yaml`). Se tudo começar a voltar **403** de repente, é só fazer login de novo e pegar um token novo.
+
+**401 ou 403?** Na teoria, 401 é "não sei quem você é" e 403 é "sei quem você é, mas você não pode". Nesta API, quem chega **sem token** ou com token **inválido/vencido** recebe **403**, porque o Spring Security usa esse status quando não há nenhuma forma de login configurada para responder 401. O **401** só aparece no `/auth/login` com senha errada, porque ali é o seu código que decide.
+
+#### 8.2 Ligar o banco e a aplicação
+
+1. Ligue o MySQL, que está num container do Docker:
+
+   ```bash
+   docker start finance-api-mysql
+   ```
+
+   Confira com `docker ps`: a linha do `finance-api-mysql` precisa dizer `Up` e mostrar a porta `3306`.
+
+2. No IntelliJ, abra `FinanceApiApplication.kt` e clique no ▶ verde ao lado do `fun main`.
+3. Espere aparecer no console: `Started FinanceApiApplicationKt in X seconds`. A API está em `localhost:8080`.
+
+- [ ] MySQL `Up`
+- [ ] Aplicação no ar
+
+<details><summary>💡 Dica: a aplicação não sobe</summary>
+
+- `Communications link failure` → o MySQL não está ligado. Volte ao item 1.
+- `Port 8080 was already in use` → já tem uma aplicação rodando. Pare a outra (botão ⏹ vermelho) ou feche o que estiver usando a porta.
+</details>
+
+#### 8.3 O primeiro curl, juntos: a porta fechada
+
+Abra um terminal (⌥ + F12 no IntelliJ) e rode:
+
+```bash
+curl -s localhost:8080/accounts -w "\nstatus %{http_code}\n"
+```
+
+Sem `-X`, é um `GET`. Sem `-H "Authorization..."`, você não mandou token. Resultado esperado:
+
+```
+{"timestamp":"...","status":403,"error":"Forbidden","path":"/accounts"}
+status 403
+```
+
+Repare que essa resposta **não** tem o formato do seu `ApiError` (não tem `message`). Ela foi montada pelo Spring, porque a requisição foi barrada **antes** de chegar no controller, e o `@RestControllerAdvice` só pega erros que acontecem **dentro** dos controllers.
+
+- [ ] Recebi 403
+
+#### 8.4 Cadastrar e fazer login
+
+**Cadastro** (exercício: compare com o comando de 8.3 e veja o que mudou):
 
 ```bash
 curl -s -X POST localhost:8080/auth/registrar -H "Content-Type: application/json" -d '{"email":"teste@exemplo.com","password":"senha-forte-123"}' -w "\nstatus %{http_code}\n"
 ```
 
+Esperado: corpo vazio e `status 201`.
+
+> ⚠️ **Se voltar 500:** esse e-mail já existe no seu banco. Cadastrar e-mail repetido hoje estoura erro 500 em vez de 409. Isso está anotado no item 4 da fila; **não corrija agora**. Use outro e-mail, ou pule direto para o login.
+
+**Login** (repare: o campo da senha aqui se chama `senha`, e no cadastro é `password`):
+
 ```bash
 curl -s -X POST localhost:8080/auth/login -H "Content-Type: application/json" -d '{"email":"teste@exemplo.com","senha":"senha-forte-123"}'
 ```
 
-Copie o `accessToken` da resposta e use no lugar de `SEU_TOKEN`:
+Esperado: um JSON com `accessToken` e `refreshToken`, dois textos longos que começam com `eyJ`.
+
+**Agora você:** faça o login com a senha errada e anote o status.
+
+- [ ] Cadastro → 201 (ou 500 se o e-mail já existia)
+- [ ] Login → 200 com os dois tokens
+- [ ] Login com senha errada → status: ____
+
+<details><summary>💡 Dica: para que servem dois tokens?</summary>
+
+O `accessToken` abre as portas, mas vence rápido (15 min). O `refreshToken` vale 7 dias e só serve para uma coisa: pedir um `accessToken` novo no `/auth/refresh`, sem digitar a senha de novo. Assim, se alguém roubar o `accessToken`, ele só funciona por pouco tempo.
+</details>
+
+#### 8.5 Guardar o token numa variável
+
+Copiar e colar o token em todo comando é chato e dá erro. Comece pelo jeito simples e depois suba de nível.
+
+**Nível 1, na mão:** copie o valor do `accessToken` (sem as aspas) e crie uma variável no terminal:
 
 ```bash
-curl -s -X POST localhost:8080/accounts -H "Authorization: Bearer SEU_TOKEN" -H "Content-Type: application/json" -d '{"ownerName":"","type":"CHECKING","balance":-5}' -w "\nstatus %{http_code}\n"
+TOKEN=cole-o-token-aqui
 ```
 
-- [ ] Volta 400 com os **dois** erros na lista `fields`
-- [ ] Um cadastro com e-mail `"abc"` volta 400
-- [ ] Uma transferência com `amount` negativo volta 400
+**Nível 2, automático:** o `jq` (já instalado no seu Mac) lê JSON no terminal. `jq -r .accessToken` pega só o campo `accessToken`, e o `$( ... )` guarda o resultado na variável:
+
+```bash
+TOKEN=$(curl -s -X POST localhost:8080/auth/login -H "Content-Type: application/json" -d '{"email":"teste@exemplo.com","senha":"senha-forte-123"}' | jq -r .accessToken)
+```
+
+Confira com `echo $TOKEN`. Agora teste a porta fechada **com** o token:
+
+```bash
+curl -s localhost:8080/accounts -H "Authorization: Bearer $TOKEN" -w "\nstatus %{http_code}\n"
+```
+
+Esperado: `status 200` e uma lista (pode ser `[]` se não houver contas).
+
+> ⚠️ A variável só existe **naquela aba** do terminal. Abriu outra aba ou o token venceu? Rode o comando do nível 2 de novo.
+
+- [ ] `GET /accounts` com token → 200
+
+#### 8.6 Validação de contas
+
+**O teste principal:** dois erros de uma vez.
+
+```bash
+curl -s -X POST localhost:8080/accounts -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"ownerName":"","type":"CHECKING","balance":-5}' -w "\nstatus %{http_code}\n"
+```
+
+Esperado: `status 400`, `"message":"Dados invalidos"` e **dois** itens em `fields`, um para `ownerName` e outro para `balance`, com as mensagens que **você** escreveu no `AccountRequest`.
+
+**Agora você.** Monte os comandos trocando só o `-d`:
+
+| # | O que mandar | Status esperado | Tem `fields`? |
+|---|---|---|---|
+| a | JSON **sem** o campo `ownerName` | 400 | ❌ |
+| b | `"type":"XPTO"` | 400 | ❌ |
+| c | JSON quebrado (tire o `}` do final) | 400 | ❌ |
+| d | `ownerName` com 41 letras | 400 | ✅ |
+| e | `{"ownerName":"Ana","type":"CHECKING","balance":100}` | **201** | (é o caso feliz) |
+| f | outra conta válida, por exemplo `Bia`, `SAVINGS`, `50` | **201** | |
+
+**Anote o `id`** das contas criadas em **e** e **f**: você vai precisar deles no 8.8.
+
+- [ ] Dois erros → 400 com os dois campos em `fields`
+- [ ] a, b, c → 400 **sem** `fields`
+- [ ] d → 400 com `fields`
+- [ ] e, f → 201 (ids: ____ e ____)
+
+<details><summary>💡 Dica 1: por que a, b e c não têm `fields`?</summary>
+
+Volte à seção 2 (as três camadas). Em a, b e c, quem falha é o **Jackson** (camada ①): ele nem consegue montar o objeto `AccountRequest`, então a Bean Validation (camada ②) nunca roda. O seu handler de `HttpMessageNotReadableException` responde com a mensagem genérica.
+</details>
+
+<details><summary>💡 Dica 2: por que 41 letras e não 256?</summary>
+
+Abra o `AccountRequest`: você colocou `@Size(max = 40)`. O teste manual confere o que **está no código**, não o que estava planejado no guia.
+</details>
+
+#### 8.7 Validação do cadastro
+
+Use o comando de cadastro do 8.4 e troque só o `-d`:
+
+| # | O que mandar | Status esperado | Campo em `fields` |
+|---|---|---|---|
+| a | `"email":"abc"` | 400 | `email` |
+| b | um e-mail válido e novo com `"password":"123"` | 400 | `password` |
+
+Repare que essas rotas não precisam de token: elas estão em `/auth/**`.
+
+- [ ] E-mail `"abc"` → 400
+- [ ] Senha curta → 400
+
+#### 8.8 Transações: o furo fechado e as regras de negócio
+
+> ⚠️ **Atenção ao `type`:** o enum `TransactionType` só aceita `INCOME` ou `EXPENSE`. Se você mandar outro valor, volta 400 com a mensagem genérica, sem dizer qual campo está errado.
+
+Troque `1` e `2` pelos ids que você anotou no 8.6:
+
+```bash
+curl -s -X POST localhost:8080/transactions -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d '{"description":"furo","amount":-100,"type":"EXPENSE","date":"2026-11-30T10:00:00","senderId":2,"receiverId":1}' -w "\nstatus %{http_code}\n"
+```
+
+Esperado: **400** com `fields` apontando para `amount`. Antes do dia 24, essa requisição **tirava 100 da conta 1 e dava para a conta 2** (seção 1).
+
+**Agora você:**
+
+| # | O que mudar no `-d` | Status esperado | Quem barrou |
+|---|---|---|---|
+| a | `"date":"2030-01-01T10:00:00"` | 400 | Bean Validation (`@PastOrPresent`) |
+| b | `"amount":10.123` | 400 | Bean Validation (`@Digits`) |
+| c | uma transação **válida**: `amount` 30, da conta da Ana para a da Bia | **201** | (passou por tudo) |
+| d | `"amount":99999` | **422** | `TransactionService` (saldo) |
+| e | `senderId` igual a `receiverId` | **422** | `TransactionService` (mesma conta) |
+
+Depois do **c**, rode o `GET /accounts` do 8.5 e confira se os saldos mudaram (Ana −30, Bia +30).
+
+- [ ] `amount` negativo → 400
+- [ ] a, b → 400
+- [ ] c → 201, e os saldos mudaram
+- [ ] d, e → 422
+
+<details><summary>💡 Dica: por que d e e são 422 e não 400?</summary>
+
+Regra de bolso da seção 2: dá para saber que o saldo é insuficiente olhando **só o JSON**? Não, é preciso consultar o banco. Então é camada ③, regra de negócio, **422**. Já "mesma conta" daria para checar só pelo JSON (é o desafio extra 1 da seção 7), mas hoje quem faz isso é o service.
+</details>
+
+#### 8.9 Como verificar
+
+Preencha esta tabela com o que **você** viu. Quando terminar, diga **"valide"**: eu rodo os mesmos cenários numa cópia temporária e comparo com os seus resultados.
+
+| Cenário | Status que vi |
+|---|---|
+| `/accounts` sem token | |
+| Login com senha errada | |
+| Conta com 2 erros (quantos itens em `fields`?) | |
+| JSON sem `ownerName` | |
+| Cadastro com e-mail `"abc"` | |
+| Transação com `amount` negativo | |
+| Transação válida | |
+| Saldo insuficiente | |
+
+Para terminar: pare a aplicação (⏹ no IntelliJ). O MySQL pode ficar ligado, ou você desliga com `docker stop finance-api-mysql`.
+
+#### 8.10 Perguntas para pensar
+
+1. Por que a resposta do 403 (sem token) não tem o formato do seu `ApiError`? O que seria preciso para ela ter?
+2. Uma transação com `"type":"TRANSFER"` volta só "Json invalido ou campo obrigatorio ausente". Isso é bom para quem usa a API? E é bom para a segurança? Como você deixaria a mensagem mais útil sem vazar detalhes internos?
+3. Os testes do passo 7 já mostram os 400. O que o teste manual pegou que eles **não** conseguem pegar? (Pense no Security, no JWT e no banco.)
+4. Cadastrar o mesmo e-mail duas vezes dá 500. Qual seria o status certo, e em qual camada (①, ② ou ③) isso deveria ser tratado?
+5. O token vence em 15 minutos. O que o frontend deveria fazer quando receber 403 por token vencido?
 
 ---
 
