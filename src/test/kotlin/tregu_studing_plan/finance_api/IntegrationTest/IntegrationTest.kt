@@ -109,6 +109,8 @@ class IntegrationTest {
                 .andExpect(jsonPath("$.type").value("INCOME"))
                 .andExpect(jsonPath("$.sender.id").value(joao.id))
                 .andExpect(jsonPath("$.receiver.id").value(maria.id))
+                .andExpect(jsonPath("$.sender.ownerName").value("João"))
+                .andExpect(jsonPath("$.sender.balance").doesNotExist())
 
             assertEquals(1, transactionRepository.findAll().size)
         }

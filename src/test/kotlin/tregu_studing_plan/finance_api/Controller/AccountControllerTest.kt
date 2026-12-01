@@ -73,6 +73,18 @@ class AccountControllerTest {
         }
 
         @Test
+        fun `GET accounts id devolve exatamente os campos do AccountResponse`() {
+            every { accountService.findById(1L) } returns Fixtures.account(id = 1L, ownerName = "Alice", balance = "100.00")
+
+            mvc.perform(get("/accounts/1"))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.length()").value(5))
+                .andExpect(jsonPath("$.type").value("CHECKING"))
+                .andExpect(jsonPath("$.balance").value(100.00))
+                .andExpect(jsonPath("$.createdAt").value("2026-01-15T10:30:00"))
+        }
+
+        @Test
         fun `GET accounts id responde 404 quando a conta nao existe`() {
             every { accountService.findById(99L) } throws AccountNotFoundException(99L)
 
