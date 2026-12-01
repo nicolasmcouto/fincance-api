@@ -13,7 +13,7 @@
 | **Projeto** | Finance-Api (API REST de finanças pessoais) |
 | **Estudo em andamento** | nenhum |
 | **Próximo estudo** | o primeiro item não marcado da [fila](#-fila-de-estudos) |
-| **Branch atual** | `estudo/34-merge-testes-integracao` (PR para a `master`; depois do merge, voltar para a `master` e dar `git pull`) |
+| **Branch atual** | `estudo/22-dtos-de-resposta` (sai da `estudo/34-merge-testes-integracao`). Mergear primeiro o PR do item 2, depois o do item 3; então voltar para a `master` e dar `git pull` |
 | **Pasta de trabalho** | `/Users/nicolascouto/Documents/TreguWorkspace/Finance-Api` (a principal, sem worktree) |
 
 ---
@@ -24,11 +24,11 @@ A sessão central sempre escolhe o **primeiro item não marcado**. Cada item vir
 
 - [x] **1. Fechar o dia 24:** passo 8 do `DIA_24_VALIDACAO.md` (teste manual com curl, com a aplicação rodando com MySQL e JWT). Os testes de validação já estão na `master` (PR #3).
 - [x] **2. Juntar os 186 testes da `feat/integration-test`:** merge na branch atual, resolver conflitos (os pacotes mudaram no "Organinzing packeds" e o `isValid` agora recebe `TokenType`) e trazer de volta o `contextLoads()` usando H2. É um estudo de git: merge e conflitos.
-- [ ] **3. Dia 22 (pendência): DTOs de resposta:** `AccountResponse` e `TransactionResponse` no lugar das entidades JPA (item 3.1.7 do `TECNOLOGIAS_E_PROXIMOS_PASSOS.md`)
+- [x] **3. Dia 22 (pendência): DTOs de resposta:** `AccountResponse` e `TransactionResponse` no lugar das entidades JPA (item 3.1.7 do `TECNOLOGIAS_E_PROXIMOS_PASSOS.md`)
 - [ ] **4. Correções rápidas:** `ddl-auto: validate`, dependências duplicadas no Gradle, e-mail duplicado no cadastro → 409 (itens 3.1.3, 3.1.8 e 3.1.9)
 - [ ] **5. Dia 28: Paginação e filtros:** `Pageable` + `Specification` em `/transactions` e `/accounts`
 - [ ] **6. Dia 33: Roles e permissões:** dono da conta (migration V5), `@PreAuthorize` e saldo que só muda por transação (item 3.1.4)
-- [ ] **7. Cache e concorrência:** `@CacheEvict` nas transferências e `@Version` (itens 3.1.5 e 3.1.6)
+- [ ] **7. Cache e concorrência:** `@CacheEvict` nas transferências e `@Version` (itens 3.1.5 e 3.1.6). ⚠️ **Bug confirmado em 30/11:** `PUT /transactions/{id}` grava saldos errados (ver pendências). Vale considerar subir este item na fila.
 - [ ] **8. Dia 34: Testcontainers:** testes de integração num MySQL de verdade
 - [ ] **9. Dia 36: OpenAPI / Swagger**
 - [ ] **10. Dia 37: Logging estruturado:** MDC e correlation ID
@@ -53,7 +53,7 @@ Depois disso começa a **Fase 3** (dias 46–65, banco de dados avançado) e a f
 | Dia | Tema | Status | Observação |
 |---|---|---|---|
 | 21 | Setup do Spring Boot | ✅ | |
-| 22 | Controllers REST e DTOs | 🟡 | Falta DTO de resposta (fila, item 3) |
+| 22 | Controllers REST e DTOs | ✅ | DTOs de resposta (`AccountResponse`, `TransactionResponse`) em 30/11 |
 | 23 | HTTP na prática | ✅ | |
 | 24 | Validação | ✅ | Passos 1–8 feitos (teste manual com `curl` em 30/11) |
 | 25 | Projeto: primeiros endpoints | ✅ | |
@@ -86,8 +86,10 @@ Depois disso começa a **Fase 3** (dias 46–65, banco de dados avançado) e a f
 
 ## ⚠️ Pendências e avisos
 
-- **Testes:** 204, todos rodam **sem MySQL** (os que sobem o Spring usam H2 em memória, com `MODE=MySQL` e Flyway desligado). Para rodar: `./gradlew test` ou botão direito em `src/test/kotlin` → Run. Guia: `DIA_34_MERGE_TESTES_INTEGRACAO.md`.
+- **Testes:** 210, todos rodam **sem MySQL** (os que sobem o Spring usam H2 em memória, com `MODE=MySQL` e Flyway desligado). Para rodar: `./gradlew test` ou botão direito em `src/test/kotlin` → Run. Guia: `DIA_34_MERGE_TESTES_INTEGRACAO.md`.
 - **Branch `feat/integration-test`:** já foi juntada (item 2). Depois do merge do PR, pode ser apagada (local e no GitHub).
+- **🐞 Bug de saldo no `PUT /transactions/{id}` (achado em 30/11, existe também na `master`):** criar uma transação de 30 (Ana 100 → 70, Bia 50 → 80) e depois editar para 20 deixa Ana 50 e Bia 100, em vez de 80 e 70. Causa provável: o `@Cacheable` do `AccountService.findById` guarda o próprio objeto `AccountEntity`, que é alterado em memória pelo `transfer`; no `PUT`, o controller usa essas contas do cache e o `transfer` grava os saldos velhos por cima do banco. Tema do item 7 da fila. Detalhes em `DIA_22_DTOS_DE_RESPOSTA.md`, seção 6.
+- **Contrato da API mudou (item 3):** as transações devolvem `sender`/`receiver` só com `id` e `ownerName` (sem `balance`/`createdAt`), e todo JSON começa pelo `id`.
 - **`application-test.yaml`** usa `MODE=PostgreSQL`, mas os testes sobrescrevem com `MODE=MySQL`. Limpar num estudo futuro.
 - **Segredos no `application.yaml`:** adiado por decisão do aluno até o dia 38/45.
 - **Para rodar a aplicação:** MySQL no Docker (`docker start finance-api-mysql`, porta 3306) e a classe `FinanceApiApplicationKt` no IntelliJ. O roteiro completo com `curl` (cadastro, login, token em variável) está no passo 8 do `DIA_24_VALIDACAO.md`.
@@ -126,3 +128,4 @@ Depois disso começa a **Fase 3** (dias 46–65, banco de dados avançado) e a f
 | 27/11/2026 | Dia 24: testes de validação | 19 testes (DTOs + 1 de controller). PR #3 mergeado. Plano de estudos criado (`PROGRESSO.md` + sessão central). |
 | 30/11/2026 | Dia 24: teste manual com `curl` (passo 8) | Subiu MySQL + API, cadastro/login com JWT, token em variável com `jq`. Viu 403 (sem token), 401 (senha errada), 400 com `fields` (validação), 400 do furo do `amount` negativo sem mexer nos saldos, 201 com saldos atualizados e 422 (saldo insuficiente). Aprendeu 401 × 403 × 400 × 422 e quem responde cada um. 19 testes verdes. **Dia 24 concluído.** |
 | 30/11/2026 | Item 2: merge da `feat/integration-test` | Feito pela sessão de estudo a pedido do aluno (guia explicativo em `DIA_34_MERGE_TESTES_INTEGRACAO.md`). 3 conflitos resolvidos, testes movidos para os pacotes novos, `isValid` com `TokenType`, `AppUserDetailsServiceTest` apagado (classe não existe mais), teste do refresh invertido (documentava o bug antigo), 2 testes novos de `TokenType`, `contextLoads()` de volta com H2, cache de transações com nome próprio. **204 testes verdes.** |
+| 30/11/2026 | Item 3: DTOs de resposta (pendência do dia 22) | Feito pela sessão de estudo a pedido do aluno (guia em `DIA_22_DTOS_DE_RESPOSTA.md`). `AccountResponse`, `TransactionResponse` e `AccountSummary` com funções de extensão `toResponse()`; controllers não devolvem mais entidades; o saldo das contas não vaza mais na resposta de transação. 6 testes novos, **210 verdes**; JSON conferido com `curl` na API real. Achado: bug de saldo no `PUT /transactions` (item 7). |

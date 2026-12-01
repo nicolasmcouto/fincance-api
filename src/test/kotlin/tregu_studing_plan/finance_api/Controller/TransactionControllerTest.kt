@@ -97,6 +97,21 @@ class TransactionControllerTest {
         }
 
         @Test
+        fun `GET transactions id mostra so o resumo das contas, sem saldo`() {
+            every { transactionService.findById(10L) } returns Fixtures.transaction(alice, bob, id = 10L)
+
+            mvc.perform(get("/transactions/10"))
+                .andExpect(status().isOk)
+                .andExpect(jsonPath("$.sender.id").value(1))
+                .andExpect(jsonPath("$.sender.ownerName").value("Alice"))
+                .andExpect(jsonPath("$.receiver.id").value(2))
+                .andExpect(jsonPath("$.receiver.ownerName").value("Bob"))
+                .andExpect(jsonPath("$.sender.balance").doesNotExist())
+                .andExpect(jsonPath("$.receiver.balance").doesNotExist())
+                .andExpect(jsonPath("$.sender.createdAt").doesNotExist())
+        }
+
+        @Test
         fun `GET transactions id responde 404 quando a transacao nao existe`() {
             every { transactionService.findById(99L) } throws TransactionNotFoundException(99L)
 
@@ -132,7 +147,7 @@ class TransactionControllerTest {
             val capturada = slot<TransactionEntity>()
             every { accountService.findById(1L) } returns alice
             every { accountService.findById(2L) } returns bob
-            every { transactionService.create(capture(capturada)) } answers { firstArg() }
+            every { transactionService.create(capture(capturada)) } answers { salva(firstArg(), id = 10L) }
 
             mvc.perform(
                 post("/transactions")
@@ -264,7 +279,7 @@ class TransactionControllerTest {
         fun `PUT transactions id encaminha o id do path para o service`() {
             every { accountService.findById(1L) } returns alice
             every { accountService.findById(2L) } returns bob
-            every { transactionService.update(42L, any()) } answers { secondArg() }
+            every { transactionService.update(42L, any()) } answers { salva(secondArg(), id = 42L) }
 
             mvc.perform(
                 put("/transactions/42")
@@ -327,4 +342,9 @@ class TransactionControllerTest {
                 .andExpect(jsonPath("$.message").value("Transaction 99 not found"))
         }
     }
+
+    // Imita o banco: devolve uma copia da transacao com o id preenchido,
+    // sem mexer no objeto capturado (que precisa continuar com id nulo).
+    private fun salva(t: TransactionEntity, id: Long) =
+        TransactionEntity(t.description, t.amount, t.type, t.date, t.sender, t.receiver, id = id)
 }
